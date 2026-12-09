@@ -30,7 +30,7 @@ dev = [
     "rlp>=4",
     # Reference ABI codec. Tests encode with it and decode with abi.py; src never imports it.
     "eth-abi>=5",
-    "ruff==0.16.7",
+    "ruff==0.17.6",
 ]
 # examples/local_execution only: an embedded EVM to execute feed blocks on the laptop.
 exec = [

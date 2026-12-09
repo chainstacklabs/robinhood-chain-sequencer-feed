@@ -20,16 +20,16 @@
 
 services:
   relay:
-    # The build mainnet runs. The sequencer answers `web3_clientVersion` with
-    # v3.12.4-rc.3+960ca0a-20261110T061047Z, and this image's relay reports the same
-    # commit and build time.
+    # Nitro v3.13.0, a public release. Robinhood Chain nodes still ran v3.12.4 when it
+    # was pinned; the feed format, the broadcaster and the signature verifier are
+    # byte-identical between the two, so a newer relay reads an older chain's feed fine.
     #
-    # Offchain Labs has not published the source of 960ca0a yet, so it was checked
-    # against v3.12.2 (5f02f3f) as a black box, on 2026-11-17: `relay --help` is
-    # identical, and both relays served the same mainnet messages with the same
-    # transaction hashes and valid signatures. The relay still runs with no address
-    # verifier.
-    image: offchainlabs/nitro-node:v3.12.4-960ca0a-stripped
+    # Checked against v3.12.4 (960ca0a) side by side on mainnet, on 2026-12-09: both
+    # relays served the same messages with the same transaction hashes and valid
+    # signatures. What v3.13.0 changes for a consumer: a requested sequence number past
+    # the end of the backlog now gets no backlog instead of all of it. The relay still
+    # runs with no address verifier.
+    image: offchainlabs/nitro-node:v3.13.0-b72783f-stripped
     entrypoint: relay
     restart: unless-stopped
     ports:

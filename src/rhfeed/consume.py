@@ -19,12 +19,13 @@ anyway. Anything you *time* before the drain is history racing the present.
 **Reconnects.** On reconnect we ask for the highest sequence number already seen,
 which trims the replay to messages we actually missed. Once the first backlog has
 drained, that replay is delivered although it is seconds old: it is what you missed,
-not history. We ask for that number rather than the next one on purpose: a sequence
-number past the relay's tail is not found in its lookup map, and Nitro's documented
-fallback for a failed lookup is to send *the entire backlog* (`clientconnection.go`,
-"error finding requested sequence number in backlog: sending the entire backlog
-instead"). Re-requesting the last seen number is always in range, and costs exactly
-one duplicate, which is dropped.
+not history. We ask for that number rather than the next one on purpose: before
+v3.13.0, a Nitro relay could not find a sequence number past its tail in its lookup
+map, and fell back to sending *the entire backlog* (`clientconnection.go`, "error
+finding requested sequence number in backlog: sending the entire backlog instead").
+From v3.13.0 such a request gets no backlog at all, but a feed you do not run may be
+older. Re-requesting the last seen number is in range on every version, and costs
+exactly one duplicate, which is dropped.
 
 **Reorgs.** A re-sent sequence number is not necessarily a duplicate. Nitro has no
 reorg message type at all: `addMessagesAndReorg` re-broadcasts from the reorg point, so
