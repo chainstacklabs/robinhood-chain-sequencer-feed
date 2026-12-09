@@ -135,6 +135,13 @@ Arbitrum One, Arbitrum Nova, and Orbit chains such as Elysium publish the same f
 | Elysium mainnet | `wss://relay-elysium-mainnet.t.conduit.xyz/` | 99901 | `seq` |
 | Elysium testnet | `wss://relay-elysium-testnet.t.conduit.xyz/` | 99801 | `seq` |
 
+Conduit runs the Elysium feeds. Without a key, a client must negotiate compression, which rhfeed
+does, and gets 2 connections and an hourly data budget per IP; past either limit the feed answers
+`429`. With a [Conduit API key](https://docs.conduit.xyz/rpc-nodes/guides/sequencer-feed), put it
+in the path, `wss://relay-elysium-mainnet.t.conduit.xyz/<API_KEY>`, and the per-IP limits go away;
+feed traffic counts toward the key's compute units. An invalid key falls back to the keyless
+limits without an error.
+
 Transaction hashes match the chain's RPC. Three things are Robinhood Chain only:
 
 - **The relay** in `docker-compose.yml`. For another chain, change `--node.feed.input.url` and
