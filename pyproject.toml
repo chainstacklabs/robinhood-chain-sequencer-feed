@@ -16,9 +16,6 @@ dependencies = [
     # coincurve is the difference between ~0.1 ms and several milliseconds per
     # transaction — more than the head start the feed gives you in the first place.
     "coincurve>=20",
-    # 2-3x faster than the stdlib json on frames this size. The consumer falls back to
-    # the stdlib when it is missing, so this is a speed dependency, not a hard one.
-    "orjson>=3.10",
 ]
 
 [project.optional-dependencies]

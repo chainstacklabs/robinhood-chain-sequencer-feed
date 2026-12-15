@@ -177,3 +177,10 @@ def test_leaving_live_early_leaves_nothing_running(caplog):
     with feed_server(feed) as url, caplog.at_level(logging.ERROR, logger="asyncio"):
         assert asyncio.run(first(url)) == 1
     assert [r.getMessage() for r in caplog.records if r.name == "asyncio"] == []
+
+
+def test_frames_are_parsed_with_the_stdlib_json_decoder():
+    """orjson.loads caches object keys by hash without comparing the strings, so a
+    colliding key can stand in for another one (GHSA-8w9h-qcf8-jg86, no fixed release).
+    Feed frames come from the network, so they go through the stdlib decoder."""
+    assert consume._loads is json.loads

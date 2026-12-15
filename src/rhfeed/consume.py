@@ -69,6 +69,7 @@ import contextlib
 import logging
 import time
 from collections.abc import AsyncGenerator
+from json import loads as _loads
 from urllib.parse import urlsplit
 
 import websockets
@@ -77,11 +78,6 @@ from .codec import FeedMessage, parse_frame
 from .verify import MAINNET_CHAIN_ID, Verifier
 
 _log = logging.getLogger(__name__)
-
-try:  # 2-3x faster than the stdlib on frames this size; optional
-    from orjson import loads as _loads
-except ImportError:  # pragma: no cover
-    from json import loads as _loads
 
 #: A relay you run. This is the default because it is what you should be pointing at.
 DEFAULT_RELAY = "ws://127.0.0.1:9642"
