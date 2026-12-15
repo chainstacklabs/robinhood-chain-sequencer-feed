@@ -1,4 +1,4 @@
-"""Reproduce the Speed table in the README on your own hardware.
+"""Measure what each decoded field costs, on your own hardware.
 
     uv run python examples/bench.py                  # against tests/frames.jsonl
     uv run python examples/bench.py session.jsonl    # against your own capture
