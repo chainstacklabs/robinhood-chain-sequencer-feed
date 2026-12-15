@@ -48,8 +48,10 @@ services:
       # Compressed upstream. Mandatory on the public feed since 2026-09-17.
       - --node.feed.input.enable-compression=true
       # Uncompressed downstream. Do not turn this on unless your consumers speak
-      # Nitro's dialect, which is not plain RFC 7692 — see the README. It also puts
-      # level-9 deflate on the relay's broadcast path for every message.
+      # Nitro's dialect, which is not plain RFC 7692: the extension is renamed
+      # "Arbitrum-permessage-deflate" and compresses against a fixed dictionary, so
+      # ordinary WebSocket clients cannot read it. It also puts level-9 deflate on
+      # the relay's broadcast path for every message.
       - --node.feed.output.enable-compression=false
     # The relay holds everything in memory and needs very little of it.
     mem_limit: 512m

@@ -69,6 +69,7 @@ import contextlib
 import logging
 import time
 from collections.abc import AsyncGenerator
+from json import loads as _loads
 from urllib.parse import urlsplit
 
 import websockets
@@ -77,11 +78,6 @@ from .codec import FeedMessage, parse_frame
 from .verify import MAINNET_CHAIN_ID, Verifier
 
 _log = logging.getLogger(__name__)
-
-try:  # 2-3x faster than the stdlib on frames this size; optional
-    from orjson import loads as _loads
-except ImportError:  # pragma: no cover
-    from json import loads as _loads
 
 #: A relay you run. This is the default because it is what you should be pointing at.
 DEFAULT_RELAY = "ws://127.0.0.1:9642"
@@ -182,6 +178,7 @@ class FeedConsumer:
             "live_messages": 0,
             "duplicate_messages": 0,
             "unverified_messages": 0,
+            "malformed_messages": 0,
             "reconnects": 0,
             "reorgs": 0,
         }
@@ -190,6 +187,7 @@ class FeedConsumer:
         self._highest_seq = -1
         self._last_frame_at = 0.0
         self._warned_unverified = False
+        self._warned_malformed = False
         self._hashes: dict[int, str] = {}
 
     @property
@@ -379,7 +377,7 @@ class FeedConsumer:
         # transactions inside are worth decoding. Not from the frame's last entry: a
         # relay replays its backlog in frames of hundreds of messages, and on
         # 2026-10-29 one frame ran from 28.5 s old to 0.7 s old.
-        entries = frame.get("messages") or ()
+        entries = [e for e in frame.get("messages") or () if self._has_valid_seq(e)]
         if not entries:
             return
         # Verify each entry once, up front, so that only a trusted entry can end the
@@ -463,6 +461,26 @@ class FeedConsumer:
         if len(self._hashes) > self.reorg_window * 2:
             cutoff = self._highest_seq - self.reorg_window
             self._hashes = {s: h for s, h in self._hashes.items() if s > cutoff}
+
+    def _has_valid_seq(self, entry: dict) -> bool:
+        """Whether the entry's sequence number is a uint64, as Nitro sends it.
+
+        Checked before anything reads it. The stdlib decoder turns `1e999` into inf and
+        accepts `NaN`; either one as the watermark would make every later message look
+        like a duplicate, and a reconnect would re-request it.
+        """
+        seq = entry.get("sequenceNumber")
+        if type(seq) is int and 0 <= seq < 1 << 64:
+            return True
+        self.stats["malformed_messages"] += 1
+        if not self._warned_malformed:
+            self._warned_malformed = True
+            _log.warning(
+                "dropping a message with sequence number %r. "
+                "Further ones are counted in stats['malformed_messages'] but not logged",
+                seq,
+            )
+        return False
 
     def _reject(self, entry: dict, seq: int) -> None:
         """Drop a message that failed verification, without advancing the watermark.

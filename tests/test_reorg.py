@@ -10,6 +10,7 @@ alone.
 from __future__ import annotations
 
 import base64
+import json
 import time
 
 import pytest
@@ -167,3 +168,37 @@ def test_a_malformed_hash_is_refused_rather_than_asked_about(bad):
     """A short hash still encodes into a valid call, and the node would answer it."""
     with pytest.raises(ValueError):
         is_filtered_call(bad)
+
+
+# --------------------------------------------------------------------------- #
+# malformed sequence numbers
+# --------------------------------------------------------------------------- #
+
+
+@pytest.mark.parametrize(
+    "raw",
+    ["1e999", "NaN", "-Infinity", "18446744073709551616", "-1", "5.0", '"5"', "true", "null"],
+)
+def test_a_malformed_sequence_number_cannot_move_the_watermark(raw):
+    """The stdlib decoder turns `1e999` into inf and accepts `NaN`. Either one as the
+    watermark would make every later message look like a duplicate, and a reconnect
+    would re-request it. Nitro sequence numbers are uint64, so anything else is dropped."""
+    consumer = FeedConsumer()
+    list(consumer._frame(frame(entry(10, hash_of(1))), time.time(), True))
+    bad = entry(11, hash_of(2))
+    bad["sequenceNumber"] = json.loads(raw)
+    assert list(consumer._frame(frame(bad), time.time(), True)) == []
+    assert consumer.highest_seq == 10
+    assert consumer.stats["malformed_messages"] == 1
+    out = list(consumer._frame(frame(entry(11, hash_of(3))), time.time(), True))
+    assert [m.seq for m in out] == [11]
+
+
+def test_a_message_without_a_sequence_number_is_counted_as_malformed():
+    consumer = FeedConsumer()
+    bare = entry(1, hash_of(1))
+    del bare["sequenceNumber"]
+    out = list(consumer._frame(frame(bare, entry(2, hash_of(2))), time.time(), True))
+    assert [m.seq for m in out] == [2]
+    assert consumer.stats["malformed_messages"] == 1
+    assert consumer.stats["duplicate_messages"] == 0
