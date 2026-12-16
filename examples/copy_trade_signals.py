@@ -46,40 +46,42 @@ async def main(follow: set[bytes]) -> None:
     seen = 0
     started = time.time()
 
-    async for msg in consumer.live():
-        for tx in msg.txs:
-            # Cheap gate first: raw bytes the decoder already sliced out.
-            if WATCH_CONTRACTS and tx.to_bytes not in WATCH_CONTRACTS:
-                continue
-            for intent in decode_intents(tx):
-                if intent.kind not in TRADES:
+    # Ctrl-C cancels this task, so the summary goes in `finally` to still print.
+    try:
+        async for msg in consumer.live():
+            for tx in msg.txs:
+                # Cheap gate first: raw bytes the decoder already sliced out.
+                if WATCH_CONTRACTS and tx.to_bytes not in WATCH_CONTRACTS:
                     continue
-                # The wallet the trade is for. Only when calldata names none do we
-                # pay for sender recovery.
-                actor = intent.actor if intent.actor is not None else tx.sender_bytes
-                if actor not in follow:
-                    continue
+                for intent in decode_intents(tx):
+                    if intent.kind not in TRADES:
+                        continue
+                    # The wallet the trade is for. Only when calldata names none do we
+                    # pay for sender recovery.
+                    actor = intent.actor if intent.actor is not None else tx.sender_bytes
+                    if actor not in follow:
+                        continue
 
-                seen += 1
-                print(
-                    json.dumps(
-                        {
-                            "signal": "followed_wallet_tx",
-                            "block": msg.seq,  # sequence number == L2 block number
-                            "sequencer_time": msg.timestamp,
-                            "seen_at": round(msg.received_at, 3),
-                            "hash": tx.hash,
-                            "intent": intent.as_dict(),
-                            # Signer, so you can see when the claimed actor differs.
-                            "sender": tx.sender,
-                            # Soft confirmation. Not a fill, not a receipt, not final.
-                            "status": "soft_confirmed",
-                        }
-                    ),
-                    flush=True,
-                )
-
-    print(f"# {seen} signals in {time.time() - started:.0f}s", file=sys.stderr)
+                    seen += 1
+                    print(
+                        json.dumps(
+                            {
+                                "signal": "followed_wallet_tx",
+                                "block": msg.seq,  # sequence number == L2 block number
+                                "sequencer_time": msg.timestamp,
+                                "seen_at": round(msg.received_at, 3),
+                                "hash": tx.hash,
+                                "intent": intent.as_dict(),
+                                # Signer, so you can see when the claimed actor differs.
+                                "sender": tx.sender,
+                                # Soft confirmation. Not a fill, not a receipt, not final.
+                                "status": "soft_confirmed",
+                            }
+                        ),
+                        flush=True,
+                    )
+    finally:
+        print(f"# {seen} signals in {time.time() - started:.0f}s", file=sys.stderr)
 
 
 if __name__ == "__main__":
